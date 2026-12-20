@@ -33,6 +33,8 @@ CHAVE_EMAIL = "email"
 CHAVE_OUTROS_DRIVES = "outros_drives"
 CHAVE_DIA_A_DIA = "dia_a_dia"
 CHAVE_TELA = "tela"
+CHAVE_CLICAR_TELA = "clicar_tela"
+CHAVE_MOVER_MOUSE = "mover_mouse"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
@@ -43,6 +45,8 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_OUTROS_DRIVES,
     CHAVE_DIA_A_DIA,
     CHAVE_TELA,
+    CHAVE_CLICAR_TELA,
+    CHAVE_MOVER_MOUSE,
 )
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
@@ -55,6 +59,8 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_OUTROS_DRIVES: False,
         CHAVE_DIA_A_DIA: False,
         CHAVE_TELA: False,
+        CHAVE_CLICAR_TELA: False,
+        CHAVE_MOVER_MOUSE: False,
     }
 )
 
@@ -108,6 +114,14 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "spotify_add_to_queue": (CHAVE_DIA_A_DIA, True),
         # tela (so quando o senhor pede; nada e gravado)
         "look_at_screen": (CHAVE_TELA, True),
+        # tela: clicar em um ponto (precisa da permissao "clicar na tela")
+        "clicar_na_tela": (CHAVE_CLICAR_TELA, True),
+        "clicar_no_quadrante": (CHAVE_CLICAR_TELA, True),
+        "mapear_tela_em_quadrantes": (CHAVE_TELA, True),
+        # tela: mover o mouse para um ponto (precisa da permissao "mover o mouse")
+        "mover_mouse": (CHAVE_MOVER_MOUSE, True),
+        # tela: mover o mouse para um ponto (precisa da permissao "mover o mouse")
+        "mover_mouse": (CHAVE_MOVER_MOUSE, True),
     }
 )
 
@@ -145,6 +159,10 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "spotify_now_playing": "ver o que toca no Spotify",
         "spotify_add_to_queue": "pôr músicas na fila do Spotify",
         "look_at_screen": "olhar a tela",
+        "clicar_na_tela": "clicar na tela",
+        "clicar_no_quadrante": "clicar no quadrante",
+        "mapear_tela_em_quadrantes": "dividir a tela em quadrantes",
+        "mover_mouse": "mover o mouse",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -197,6 +215,16 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
         CHAVE_TELA: (
             "Olhar a tela",
             "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado.",
+        ),
+        CHAVE_CLICAR_TELA: (
+            "Clicar na tela",
+            "Clica em um ponto da tela quando você pede (ex.: um botao). So com a sua "
+            "permissão e só o que você solicitou.",
+        ),
+        CHAVE_MOVER_MOUSE: (
+            "Mover o mouse",
+            "Leva o cursor do mouse para um ponto da tela sem clicar. So com a sua "
+            "permissão e só quando você pede.",
         ),
     }
 )

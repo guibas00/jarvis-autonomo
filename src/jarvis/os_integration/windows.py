@@ -235,6 +235,126 @@ def _message_box_with_timeout(
     return int(func(None, message, title, style, 0, milliseconds))
 
 
+def clicar(x: int, y: int) -> None:
+    """Move o cursor para (x, y) e clica com o botao esquerdo do mouse.
+
+    Usa ``SendInput`` com coordenadas absolutas (0..65535), o jeito moderno e
+    confiavel de simular input do mouse no Windows.
+
+    Args:
+        x: coordenada horizontal em pixels da tela principal.
+        y: coordenada vertical em pixels da tela principal.
+
+    Raises:
+        NotImplementedError: fora do Windows.
+        OSError: se o Windows recusar a simulacao de input.
+    """
+    if not IS_WINDOWS:
+        raise NotImplementedError("clicar so funciona no Windows")
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+
+    class _MouseInput(ctypes.Structure):
+        _fields_ = [
+            ("dx", wintypes.LONG),
+            ("dy", wintypes.LONG),
+            ("mouseData", wintypes.DWORD),
+            ("dwFlags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("dwExtraInfo", ctypes.c_void_p),
+        ]
+
+    class _Input(ctypes.Structure):
+        _fields_ = [("type", wintypes.DWORD), ("mi", _MouseInput)]
+
+    _INPUT_MOUSE = 0
+    _MOUSEEVENTF_MOVE = 0x0001
+    _MOUSEEVENTF_LEFTDOWN = 0x0002
+    _MOUSEEVENTF_LEFTUP = 0x0004
+    _MOUSEEVENTF_ABSOLUTE = 0x8000
+
+    largura = user32.GetSystemMetrics(0)
+    altura = user32.GetSystemMetrics(1)
+    if largura <= 0 or altura <= 0:
+        raise OSError("tamanho da tela indisponivel")
+    dx = int(x * 65535 / largura)
+    dy = int(y * 65535 / altura)
+    inputs = (_Input * 2)()
+    inputs[0].type = _INPUT_MOUSE
+    inputs[0].mi.dx = dx
+    inputs[0].mi.dy = dy
+    inputs[0].mi.dwFlags = _MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE
+    inputs[1].type = _INPUT_MOUSE
+    inputs[1].mi.dx = dx
+    inputs[1].mi.dy = dy
+    inputs[1].mi.dwFlags = _MOUSEEVENTF_LEFTDOWN | _MOUSEEVENTF_LEFTUP
+    enviado = user32.SendInput(
+        2, ctypes.byref(inputs), ctypes.sizeof(_Input)
+    )  # type: ignore[arg-type]
+    if enviado != 2:
+        raise OSError(f"SendInput enviou so {enviado} de 2 eventos")
+    logger.info("clique em x=%s y=%s", x, y)
+
+
+def mover_mouse(x: int, y: int) -> None:
+    """Move o cursor do mouse para (x, y) sem clicar.
+
+    Usa ``SendInput`` com coordenadas absolutas (0..65535), apenas o evento de
+    movimento do mouse (sem pressionar ou soltar botoes).
+
+    Args:
+        x: coordenada horizontal em pixels da tela principal.
+        y: coordenada vertical em pixels da tela principal.
+
+    Raises:
+        NotImplementedError: fora do Windows.
+        OSError: se o Windows recusar a simulacao de input.
+    """
+    if not IS_WINDOWS:
+        raise NotImplementedError("mover_mouse so funciona no Windows")
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+
+    class _MouseInput(ctypes.Structure):
+        _fields_ = [
+            ("dx", wintypes.LONG),
+            ("dy", wintypes.LONG),
+            ("mouseData", wintypes.DWORD),
+            ("dwFlags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("dwExtraInfo", ctypes.c_void_p),
+        ]
+
+    class _Input(ctypes.Structure):
+        _fields_ = [("type", wintypes.DWORD), ("mi", _MouseInput)]
+
+    _INPUT_MOUSE = 0
+    _MOUSEEVENTF_MOVE = 0x0001
+    _MOUSEEVENTF_ABSOLUTE = 0x8000
+
+    largura = user32.GetSystemMetrics(0)
+    altura = user32.GetSystemMetrics(1)
+    if largura <= 0 or altura <= 0:
+        raise OSError("tamanho da tela indisponivel")
+    dx = int(x * 65535 / largura)
+    dy = int(y * 65535 / altura)
+    inputs = (_Input * 1)()
+    inputs[0].type = _INPUT_MOUSE
+    inputs[0].mi.dx = dx
+    inputs[0].mi.dy = dy
+    inputs[0].mi.dwFlags = _MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE
+    enviado = user32.SendInput(
+        1, ctypes.byref(inputs), ctypes.sizeof(_Input)
+    )  # type: ignore[arg-type]
+    if enviado != 1:
+        raise OSError(f"SendInput enviou so {enviado} de 1 evento")
+    logger.info("mouse movido para x=%s y=%s", x, y)
+
+
 def show_message(title: str, message: str) -> None:
     """Mostra um aviso simples (botao OK). Usado quando nao ha terminal (atalho/pythonw).
 
