@@ -52,6 +52,9 @@ EXPECTED_NAMES = [
     "spotify_add_to_queue",
     # tela
     "look_at_screen",
+    "clicar_na_tela",
+    "clicar_no_quadrante",
+    "mover_mouse",
 ]
 
 
@@ -68,6 +71,10 @@ TUDO_LIBERADO = {
     "internet": True,
     "email": True,
     "outros_drives": True,
+    "dia_a_dia": True,
+    "tela": True,
+    "clicar_tela": True,
+    "mover_mouse": True,
 }
 
 
@@ -104,6 +111,8 @@ def test_parametros_em_portugues(registry: ToolRegistry) -> None:
         "origem",
         "destino",
     ]
+    assert list(inspect.signature(registry.get("clicar_na_tela")).parameters) == ["x", "y"]
+    assert list(inspect.signature(registry.get("mover_mouse")).parameters) == ["x", "y"]
 
 
 def test_get_nome_valido(registry: ToolRegistry) -> None:

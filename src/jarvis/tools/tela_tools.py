@@ -14,6 +14,7 @@ import logging
 from collections.abc import Callable
 
 from jarvis import tela
+from jarvis.os_integration import windows
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +31,35 @@ MSG_FALHA_ENVIO = (
     "frase simples e não invente o que aparece na tela."
 )
 
+CLICAR_NOME = "clicar_na_tela"
+MSG_CLICAR_OK = "Cliquei no ponto indicado da tela, senhor."
+MSG_CLICAR_FORA_WINDOWS = "Clicar na tela só funciona no Windows."
+MSG_CLICAR_COORDENADA_INVALIDA = (
+    "Coordenada invalida. Informe x e y como numeros inteiros (em pixels da tela)."
+)
+MSG_CLICAR_SEM_PERMISSAO = (
+    "Clicar na tela esta desligado nas permissoes. Abra a engrenagem e ligue em Permissoes."
+)
+
+QUADRANTE_NOME = "clicar_no_quadrante"
+MSG_QUADRANTE_OK = "Cliquei no quadrante {n} da tela, senhor."
+MSG_QUADRANTE_INVALIDO = (
+    "Quadrante invalido. Use um numero de 1 a 9, onde 1 eh o canto superior esquerdo e 9 "
+    "o canto inferior direito."
+)
+
+MOVER_NOME = "mover_mouse"
+MSG_MOVER_OK = "Movi o mouse para o ponto indicado da tela, senhor."
+MSG_MOVER_FORA_WINDOWS = "Mover o mouse so funciona no Windows."
+MSG_MOVER_COORDENADA_INVALIDA = (
+    "Coordenada invalida. Informe x e y como numeros inteiros (em pixels da tela)."
+)
+
 
 class TelaTools:
-    """Olhar a tela (Windows). Capturador e caixa sao injetaveis nos testes."""
+    """Olhar e clicar na tela (Windows). Capturador e caixa sao injetaveis nos testes."""
 
-    TOOL_NAMES: tuple[str, ...] = (NOME,)
+    TOOL_NAMES: tuple[str, ...] = (NOME, CLICAR_NOME, QUADRANTE_NOME, MOVER_NOME)
 
     def __init__(
         self,
@@ -66,3 +91,97 @@ class TelaTools:
         if not caixa.depositar(imagem):
             return MSG_SO_VOZ
         return MSG_ENVIADA
+
+    def clicar_na_tela(self, x: int, y: int) -> str:
+        """Clica no ponto (x, y) da tela principal do computador.
+
+        Use so quando o senhor pedir para clicar em algo da tela ("clica no botao verde
+        avancar", "clica aqui"). O senhor ou eu devemos ter localizado o ponto antes; nunca
+        clique so por conta propria.
+
+        Args:
+            x: coordenada horizontal em pixels.
+            y: coordenada vertical em pixels.
+        """
+        if not isinstance(x, int) or not isinstance(y, int) or x < 0 or y < 0:
+            return MSG_CLICAR_COORDENADA_INVALIDA
+        try:
+            windows.clicar(x, y)
+        except NotImplementedError:
+            return MSG_CLICAR_FORA_WINDOWS
+        except OSError:
+            return "ERRO: nao consegui clicar na tela. Avise o senhor em uma frase simples."
+        return MSG_CLICAR_OK
+
+    def mover_mouse(self, x: int, y: int) -> str:
+        """Move o cursor do mouse para (x, y) sem clicar.
+
+        Usa so quando o senhor pedir para levar o mouse a um lugar da tela
+        ("leva o mouse para o canto", "mova o mouse para o meio"). Nao clica nada.
+
+        Args:
+            x: coordenada horizontal em pixels.
+            y: coordenada vertical em pixels.
+        """
+        if not isinstance(x, int) or not isinstance(y, int) or x < 0 or y < 0:
+            return MSG_MOVER_COORDENADA_INVALIDA
+        try:
+            windows.mover_mouse(x, y)
+        except NotImplementedError:
+            return MSG_MOVER_FORA_WINDOWS
+        except OSError:
+            return "ERRO: nao consegui mover o mouse. Avise o senhor em uma frase simples."
+        return MSG_MOVER_OK
+
+    def mapear_tela_em_quadrantes(self) -> str:
+        """Divide a tela em 9 quadrantes (3x3) e devolve o centro de cada um.
+
+        Use para ajudar o modelo a localizar um botao com precisao. O modelo escolhe o
+        quadrante onde fica o alvo e depois eu clico no centro dele.
+
+        Retorna um texto com as coordenadas do centro de cada quadrante.
+        """
+        try:
+            largura = windows.user32_GetSystemMetrics(0)
+            altura = windows.user32_GetSystemMetrics(1)
+        except Exception:
+            return "ERRO: nao consegui ler o tamanho da tela."
+        if largura <= 0 or altura <= 0:
+            return "ERRO: tamanho da tela indisponivel."
+        linhas = ["Tela dividida em 9 quadrantes (centro de cada um, em pixels):"]
+        for linha in (1, 2, 3):
+            for coluna in (1, 2, 3):
+                n = (linha - 1) * 3 + coluna
+                cx = largura * coluna // 4
+                cy = altura * linha // 4
+                linhas.append(f"  {n}: x={cx}, y={cy}")
+        return "\n".join(linhas)
+
+    def clicar_no_quadrante(self, numero: int) -> str:
+        """Clica no centro do quadrante ``numero`` (1 a 9) da tela.
+
+        Quadrante 1 = canto superior esquerdo, 9 = canto inferior direito.
+
+        Args:
+            numero: numero do quadrante (1 a 9).
+        """
+        if not isinstance(numero, int) or numero < 1 or numero > 9:
+            return MSG_QUADRANTE_INVALIDO
+        try:
+            largura = windows.user32_GetSystemMetrics(0)
+            altura = windows.user32_GetSystemMetrics(1)
+        except Exception:
+            return "ERRO: nao consegui ler o tamanho da tela."
+        if largura <= 0 or altura <= 0:
+            return "ERRO: tamanho da tela indisponivel."
+        linha = (numero - 1) // 3 + 1
+        coluna = (numero - 1) % 3 + 1
+        cx = largura * coluna // 4
+        cy = altura * linha // 4
+        try:
+            windows.clicar(cx, cy)
+        except NotImplementedError:
+            return MSG_CLICAR_FORA_WINDOWS
+        except OSError:
+            return "ERRO: nao consegui clicar na tela. Avise o senhor em uma frase simples."
+        return MSG_QUADRANTE_OK.format(n=numero)

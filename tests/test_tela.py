@@ -29,6 +29,7 @@ from jarvis import tela
 from jarvis.assistants import live_assistant as live
 from jarvis.config import Settings
 from jarvis.controlador import MSG_TELA_SEM_JARVIS, Controlador
+from jarvis.os_integration import windows
 from jarvis.persona import build_system_prompt
 from jarvis.tools import ToolRegistry, permissoes
 from jarvis.tools import tela_tools as tt
@@ -744,6 +745,145 @@ def test_janela_recebe_o_aviso_olhando_a_tela(
         "window.jarvis.olhandoTela(false)"
     )
     janela.on_olhando_tela("lixo")  # type: ignore[arg-type]  # vira booleano, sem levantar
+
+
+# ================================================================== ferramenta clicar_na_tela
+def test_clicar_na_tela_chama_windows_clicar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chamadas: list[tuple[int, int]] = []
+
+    def clicar_falso(x: int, y: int) -> None:
+        chamadas.append((x, y))
+
+    monkeypatch.setattr(windows, "clicar", clicar_falso)
+    tela.CAIXA.abrir()
+    assert tt.TelaTools().clicar_na_tela(500, 300) == tt.MSG_CLICAR_OK
+    assert chamadas == [(500, 300)]
+
+
+def test_clicar_na_tela_coordenada_invalida_rejeitada(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(windows, "clicar", lambda x, y: (_ for _ in ()).throw(AssertionError()))
+    for x, y in (-1, 0), (0, -1), ("a", 0), (0, "b"), (1.5, 2), (2, 2.5):
+        assert tt.TelaTools().clicar_na_tela(x, y) == tt.MSG_CLICAR_COORDENADA_INVALIDA
+
+
+def test_clicar_na_tela_fora_do_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    # windows.clicar levanta NotImplementedError fora do Windows
+    monkeypatch.setattr(windows, "IS_WINDOWS", False)
+    assert tt.TelaTools().clicar_na_tela(100, 100) == tt.MSG_CLICAR_FORA_WINDOWS
+
+
+def test_clicar_na_tela_erro_vira_frase_simples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def falha(x: int, y: int) -> None:
+        raise OSError("recusado")
+
+    monkeypatch.setattr(windows, "clicar", falha)
+    assert tt.TelaTools().clicar_na_tela(100, 100).startswith("ERRO:")
+
+
+def test_mover_mouse_chama_windows_mover_mouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chamadas: list[tuple[int, int]] = []
+
+    def mover_falso(x: int, y: int) -> None:
+        chamadas.append((x, y))
+
+    monkeypatch.setattr(windows, "mover_mouse", mover_falso)
+    tela.CAIXA.abrir()
+    assert tt.TelaTools().mover_mouse(500, 300) == tt.MSG_MOVER_OK
+    assert chamadas == [(500, 300)]
+
+
+def test_mover_mouse_coordenada_invalida_rejeitada(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(windows, "mover_mouse", lambda x, y: (_ for _ in ()).throw(AssertionError()))
+    for x, y in (-1, 0), (0, -1), ("a", 0), (0, "b"), (1.5, 2), (2, 2.5):
+        assert tt.TelaTools().mover_mouse(x, y) == tt.MSG_MOVER_COORDENADA_INVALIDA
+
+
+def test_mover_mouse_fora_do_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    # windows.mover_mouse levanta NotImplementedError fora do Windows
+    monkeypatch.setattr(windows, "IS_WINDOWS", False)
+    assert tt.TelaTools().mover_mouse(100, 100) == tt.MSG_MOVER_FORA_WINDOWS
+
+
+def test_mover_mouse_erro_vira_frase_simples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def falha(x: int, y: int) -> None:
+        raise OSError("recusado")
+
+    monkeypatch.setattr(windows, "mover_mouse", falha)
+    assert tt.TelaTools().mover_mouse(100, 100).startswith("ERRO:")
+
+
+def test_clicar_na_tela_registro_necessita_permissao(tmp_path: Path) -> None:
+    """A ferramenta so roda se a permissao clicar_tela estiver ligada."""
+    from jarvis.tools import ToolRegistry
+
+    reg = ToolRegistry(
+        Settings(api_key="x", project_root=tmp_path),
+        confirm=lambda t, m: False,
+        permissoes_atuais=lambda: {},
+    )
+    funcao = reg.get("clicar_na_tela")
+    assert funcao is not None
+    assert funcao(100, 100) == permissoes.mensagem_bloqueio("clicar_na_tela")
+    assert "clicar na tela" in funcao(100, 100)
+
+
+def test_mover_mouse_registro_necessita_permissao(tmp_path: Path) -> None:
+    """A ferramenta so roda se a permissao mover_mouse estiver ligada."""
+    from jarvis.tools import ToolRegistry
+
+    reg = ToolRegistry(
+        Settings(api_key="x", project_root=tmp_path),
+        confirm=lambda t, m: False,
+        permissoes_atuais=lambda: {},
+    )
+    funcao = reg.get("mover_mouse")
+    assert funcao is not None
+    assert funcao(100, 100) == permissoes.mensagem_bloqueio("mover_mouse")
+    assert "mover o mouse" in funcao(100, 100)
+
+
+def test_mover_mouse_com_permissao_ligada_executa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.tools import ToolRegistry
+
+    chamado = []
+    monkeypatch.setattr(windows, "mover_mouse", lambda x, y: chamado.append((x, y)))
+
+    reg = ToolRegistry(
+        Settings(api_key="x", project_root=tmp_path),
+        confirm=lambda t, m: False,
+        permissoes_atuais=lambda: {**permissoes.PADRAO, "mover_mouse": True},
+    )
+    funcao = reg.get("mover_mouse")
+    assert funcao is not None
+    assert funcao(300, 200) == tt.MSG_MOVER_OK
+    assert chamado == [(300, 200)]
+
+
+def test_clicar_na_tela_com_permissao_ligada_executa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.tools import ToolRegistry
+
+    chamado = []
+    monkeypatch.setattr(windows, "clicar", lambda x, y: chamado.append((x, y)))
+
+    reg = ToolRegistry(
+        Settings(api_key="x", project_root=tmp_path),
+        confirm=lambda t, m: False,
+        permissoes_atuais=lambda: {**permissoes.PADRAO, "clicar_tela": True},
+    )
+    funcao = reg.get("clicar_na_tela")
+    assert funcao is not None
+    assert funcao(300, 200) == tt.MSG_CLICAR_OK
+    assert chamado == [(300, 200)]
 
 
 # ================================================================== GDI simulado

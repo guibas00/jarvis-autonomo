@@ -2340,8 +2340,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false };
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "clicar_tela", "mover_mouse"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, clicar_tela: false, mover_mouse: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2364,6 +2364,8 @@
       { id: "outros_drives", rotulo: "Outros discos", descricao: "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas." },
       { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música (e o Spotify, se você conectar)." },
       { id: "tela", rotulo: "Olhar a tela", descricao: "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado." },
+      { id: "clicar_tela", rotulo: "Clicar na tela", descricao: "Clica em um ponto da tela quando você pede (ex.: um botao). So com a sua permissão e só o que você solicitou." },
+      { id: "mover_mouse", rotulo: "Mover o mouse", descricao: "Leva o cursor do mouse para um ponto da tela sem clicar. So com a sua permissão e só quando você pede." },
     ],
     sempre_bloqueado: [
       "Arquivos de chave e senha (.env e afins)", "Pasta do Windows", "Arquivos de Programas", "ProgramData",
